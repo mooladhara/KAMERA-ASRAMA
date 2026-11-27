@@ -90,23 +90,25 @@
       line-height: 1.5;
     }
 
-    .camera {
-      background: #142019;
-      border-radius: 16px;
-      overflow: hidden;
-      min-height: 240px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 18px 0;
-    }
+   .camera {
+  background: #142019;
+  border-radius: 16px;
+  overflow: hidden;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 3 / 4;
+  margin: 18px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-    video, #preview {
-      display: block;
-      width: 100%;
-      max-height: 440px;
-      object-fit: cover;
-    }
+video, #preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
     video { transform: scaleX(-1); }
 
@@ -314,45 +316,69 @@
     }
   }
 
-  function capturePhoto() {
-    if (!stream || !video.videoWidth) {
-      setStatus("KAMERA BELUM SIAP.");
-      return;
-    }
-
-    const maxWidth = 1280;
-    const scale = Math.min(1, maxWidth / video.videoWidth);
-
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-
-    const context = canvas.getContext("2d");
-
-    context.translate(canvas.width, 0);
-    context.scale(-1, 1);
-
-    context.drawImage(
-      video,
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
-
-    photoData = canvas.toDataURL("image/jpeg", 0.8);
-
-    preview.src = photoData;
-    preview.hidden = false;
-    video.hidden = true;
-
-    stopCamera();
-
-    captureBtn.hidden = true;
-    retakeBtn.hidden = false;
-
-    setStatus("FOTO BERHASIL DIAMBIL. KAMERA SIAP DIUJI.");
-
+ function capturePhoto() {
+  if (!stream || !video.videoWidth) {
+    setStatus("KAMERA BELUM SIAP.");
+    return;
   }
+
+  // RASIO FOTO 3:4
+  const targetRatio = 3 / 4;
+
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+  const sourceRatio = sourceWidth / sourceHeight;
+
+  let cropWidth = sourceWidth;
+  let cropHeight = sourceHeight;
+
+  if (sourceRatio > targetRatio) {
+    cropWidth = sourceHeight * targetRatio;
+  } else {
+    cropHeight = sourceWidth / targetRatio;
+  }
+
+  const startX = (sourceWidth - cropWidth) / 2;
+  const startY = (sourceHeight - cropHeight) / 2;
+
+  // UKURAN HASIL FOTO 720 X 960 PIXEL
+  canvas.width = 720;
+  canvas.height = 960;
+
+  const context = canvas.getContext("2d");
+
+  context.save();
+  context.translate(canvas.width, 0);
+  context.scale(-1, 1);
+
+  context.drawImage(
+    video,
+    startX,
+    startY,
+    cropWidth,
+    cropHeight,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  context.restore();
+
+  // KOMPRES FOTO AGAR UKURANNYA LEBIH RINGAN
+  photoData = canvas.toDataURL("image/jpeg", 0.70);
+
+  preview.src = photoData;
+  preview.hidden = false;
+  video.hidden = true;
+
+  stopCamera();
+
+  captureBtn.hidden = true;
+  retakeBtn.hidden = false;
+
+  setStatus("FOTO BERHASIL DIAMBIL. RASIO 3:4.");
+}
 
   openBtn.addEventListener("click", openCamera);
   captureBtn.addEventListener("click", capturePhoto);
