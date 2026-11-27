@@ -1,0 +1,374 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1B602F">
+  <title>KAMERA PERIZINAN ASRAMA | ALAM JABAR</title>
+
+  <style>
+    :root {
+      --pink: #F784C5;
+      --green: #1B602F;
+      --blue: #2878B8;
+      --bg: #F5F7F5;
+      --ink: #18231D;
+      --muted: #718078;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 22px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Times New Roman", serif;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 35px auto;
+    }
+
+    .header {
+      background: var(--green);
+      color: white;
+      padding: 26px;
+      border-radius: 22px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::after {
+      content: "";
+      position: absolute;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: var(--pink);
+      right: -40px;
+      top: -55px;
+    }
+
+    .header small {
+      letter-spacing: 2px;
+      color: #D8E9DD;
+    }
+
+    .header h1 {
+      font-size: 27px;
+      margin: 12px 0 6px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header p {
+      margin: 0;
+      color: #E1EEE4;
+      position: relative;
+      z-index: 1;
+    }
+
+    .panel {
+      background: white;
+      padding: 23px;
+      border: 1px solid #E4EAE5;
+      border-radius: 20px;
+      margin-top: 18px;
+    }
+
+    h2 {
+      font-size: 20px;
+      margin: 0 0 8px;
+    }
+
+    .description {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .camera {
+      background: #142019;
+      border-radius: 16px;
+      overflow: hidden;
+      min-height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 18px 0;
+    }
+
+    video, #preview {
+      display: block;
+      width: 100%;
+      max-height: 440px;
+      object-fit: cover;
+    }
+
+    video { transform: scaleX(-1); }
+
+    .placeholder {
+      color: white;
+      text-align: center;
+      padding: 35px 20px;
+      line-height: 1.6;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 17px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 15px;
+      flex: 1;
+      min-width: 130px;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .primary {
+      background: var(--green);
+      color: white;
+    }
+
+    .pink {
+      background: var(--pink);
+      color: #54213F;
+    }
+
+    .secondary {
+      background: #EAF1EC;
+      color: var(--green);
+    }
+
+    .status {
+      margin-top: 15px;
+      padding: 13px;
+      border-radius: 11px;
+      background: #F0F4F1;
+      color: var(--green);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 22px;
+    }
+
+    canvas { display: none; }
+
+    @media(max-width:480px) {
+      body { padding: 13px; }
+      .container { margin: 12px auto; }
+      .header { padding: 23px; }
+      .panel { padding: 17px; }
+      .camera { min-height: 210px; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <header class="header">
+      <small>ALAM JABAR</small>
+      <h1>KONFIRMASI KEMBALI</h1>
+      <p>SISTEM PERIZINAN ASRAMA</p>
+    </header>
+
+    <section class="panel">
+      <h2>BUKTI FOTO KEMBALI</h2>
+
+      <p class="description">
+        Gunakan kamera perangkat untuk mengambil foto sebagai
+        bukti bahwa penghuni telah kembali ke asrama.
+        Pengambilan foto dilakukan langsung melalui kamera.
+      </p>
+
+      <div class="camera">
+        <div class="placeholder" id="placeholder">
+          KAMERA BELUM DIAKTIFKAN
+          <br>
+          TEKAN TOMBOL BUKA KAMERA
+        </div>
+
+        <video id="video" autoplay playsinline hidden></video>
+        <img id="preview" alt="Pratinjau foto" hidden>
+      </div>
+
+      <canvas id="canvas"></canvas>
+
+      <div class="actions">
+        <button class="pink" id="openBtn">
+          BUKA KAMERA
+        </button>
+
+        <button class="primary" id="captureBtn" hidden>
+          AMBIL FOTO
+        </button>
+
+        <button class="secondary" id="retakeBtn" hidden>
+          AMBIL ULANG
+        </button>
+      </div>
+
+      <div class="status" id="status">
+        STATUS: MENUNGGU AKSES KAMERA.
+      </div>
+    </section>
+
+    <div class="footer">
+      DEPARTEMEN KESEKRETARIATAN
+      <br>
+      ALIANSI MAHASISWA JAWA BARAT
+    </div>
+
+  </main>
+
+<script>
+  const video = document.getElementById("video");
+  const canvas = document.getElementById("canvas");
+  const preview = document.getElementById("preview");
+  const placeholder = document.getElementById("placeholder");
+  const statusBox = document.getElementById("status");
+
+  const openBtn = document.getElementById("openBtn");
+  const captureBtn = document.getElementById("captureBtn");
+  const retakeBtn = document.getElementById("retakeBtn");
+
+  let stream = null;
+  let photoData = "";
+
+  function setStatus(message) {
+    statusBox.textContent = "STATUS: " + message;
+  }
+
+  function stopCamera() {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+
+    video.srcObject = null;
+  }
+
+  async function openCamera() {
+    try {
+      setStatus("MEMINTA IZIN AKSES KAMERA...");
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+        throw new Error(
+          "BROWSER TIDAK MENDUKUNG KAMERA. PASTIKAN HALAMAN DIBUKA MELALUI HTTPS."
+        );
+      }
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 960 }
+        }
+      });
+
+      video.srcObject = stream;
+      video.hidden = false;
+      preview.hidden = true;
+      placeholder.hidden = true;
+
+      await video.play();
+
+      openBtn.hidden = true;
+      captureBtn.hidden = false;
+      retakeBtn.hidden = true;
+
+      setStatus("KAMERA AKTIF. SILAKAN AMBIL FOTO.");
+
+    } catch (error) {
+      stopCamera();
+
+      setStatus(
+        error.name + ": " + error.message
+      );
+
+      placeholder.hidden = false;
+      placeholder.textContent = "KAMERA GAGAL DIAKTIFKAN";
+    }
+  }
+
+  function capturePhoto() {
+    if (!stream || !video.videoWidth) {
+      setStatus("KAMERA BELUM SIAP.");
+      return;
+    }
+
+    const maxWidth = 1280;
+    const scale = Math.min(1, maxWidth / video.videoWidth);
+
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+
+    const context = canvas.getContext("2d");
+
+    context.translate(canvas.width, 0);
+    context.scale(-1, 1);
+
+    context.drawImage(
+      video,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    photoData = canvas.toDataURL("image/jpeg", 0.8);
+
+    preview.src = photoData;
+    preview.hidden = false;
+    video.hidden = true;
+
+    stopCamera();
+
+    captureBtn.hidden = true;
+    retakeBtn.hidden = false;
+
+    setStatus("FOTO BERHASIL DIAMBIL. KAMERA SIAP DIUJI.");
+
+  }
+
+  openBtn.addEventListener("click", openCamera);
+  captureBtn.addEventListener("click", capturePhoto);
+
+  retakeBtn.addEventListener("click", () => {
+    photoData = "";
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    placeholder.hidden = false;
+    openBtn.hidden = false;
+    retakeBtn.hidden = true;
+    openCamera();
+  });
+
+  window.addEventListener("pagehide", stopCamera);
+</script>
+
+</body>
+</html>
