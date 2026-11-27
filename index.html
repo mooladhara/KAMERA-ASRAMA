@@ -90,25 +90,25 @@
       line-height: 1.5;
     }
 
-   .camera {
-  background: #142019;
-  border-radius: 16px;
-  overflow: hidden;
-  width: 100%;
-  max-width: 360px;
-  aspect-ratio: 3 / 4;
-  margin: 18px auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+    .camera {
+      background: #142019;
+      border-radius: 16px;
+      overflow: hidden;
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 3 / 4;
+      margin: 18px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-video, #preview {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+    video, #preview {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
 
     video { transform: scaleX(-1); }
 
@@ -155,6 +155,11 @@ video, #preview {
     .secondary {
       background: #EAF1EC;
       color: var(--green);
+    }
+
+    .blue {
+      background: var(--blue);
+      color: white;
     }
 
     .status {
@@ -229,10 +234,14 @@ video, #preview {
         <button class="secondary" id="retakeBtn" hidden>
           AMBIL ULANG
         </button>
+
+        <button class="blue" id="sendBtn" hidden>
+          KIRIM FOTO
+        </button>
       </div>
 
       <div class="status" id="status">
-        STATUS: MENUNGGU AKSES KAMERA.
+        STATUS: MEMERIKSA SESI KAMERA...
       </div>
     </section>
 
@@ -254,9 +263,14 @@ video, #preview {
   const openBtn = document.getElementById("openBtn");
   const captureBtn = document.getElementById("captureBtn");
   const retakeBtn = document.getElementById("retakeBtn");
+  const sendBtn = document.getElementById("sendBtn");
+
+  const params = new URLSearchParams(window.location.search);
+  const sessionToken = params.get("token");
 
   let stream = null;
   let photoData = "";
+  let photoSent = false;
 
   function setStatus(message) {
     statusBox.textContent = "STATUS: " + message;
@@ -271,7 +285,41 @@ video, #preview {
     video.srcObject = null;
   }
 
+  function checkSession() {
+    if (!sessionToken) {
+      openBtn.disabled = true;
+
+      setStatus(
+        "SESI TIDAK VALID. SILAKAN BUKA KAMERA DARI APLIKASI PERIZINAN ASRAMA."
+      );
+
+      placeholder.textContent =
+        "SESI KAMERA TIDAK DITEMUKAN";
+
+      return false;
+    }
+
+    if (!window.opener) {
+      openBtn.disabled = true;
+
+      setStatus(
+        "HALAMAN INI HARUS DIBUKA DARI APLIKASI UTAMA."
+      );
+
+      placeholder.textContent =
+        "APLIKASI UTAMA TIDAK TERHUBUNG";
+
+      return false;
+    }
+
+    setStatus("SESI KAMERA TERDETEKSI. SILAKAN BUKA KAMERA.");
+
+    return true;
+  }
+
   async function openCamera() {
+    if (!checkSession()) return;
+
     try {
       setStatus("MEMINTA IZIN AKSES KAMERA...");
 
@@ -301,99 +349,154 @@ video, #preview {
       openBtn.hidden = true;
       captureBtn.hidden = false;
       retakeBtn.hidden = true;
+      sendBtn.hidden = true;
 
       setStatus("KAMERA AKTIF. SILAKAN AMBIL FOTO.");
 
     } catch (error) {
       stopCamera();
 
-      setStatus(
-        error.name + ": " + error.message
-      );
+      setStatus(error.name + ": " + error.message);
 
       placeholder.hidden = false;
       placeholder.textContent = "KAMERA GAGAL DIAKTIFKAN";
     }
   }
 
- function capturePhoto() {
-  if (!stream || !video.videoWidth) {
-    setStatus("KAMERA BELUM SIAP.");
-    return;
+  function capturePhoto() {
+    if (!stream || !video.videoWidth) {
+      setStatus("KAMERA BELUM SIAP.");
+      return;
+    }
+
+    const targetRatio = 3 / 4;
+
+    const sourceWidth = video.videoWidth;
+    const sourceHeight = video.videoHeight;
+    const sourceRatio = sourceWidth / sourceHeight;
+
+    let cropWidth = sourceWidth;
+    let cropHeight = sourceHeight;
+
+    if (sourceRatio > targetRatio) {
+      cropWidth = sourceHeight * targetRatio;
+    } else {
+      cropHeight = sourceWidth / targetRatio;
+    }
+
+    const startX = (sourceWidth - cropWidth) / 2;
+    const startY = (sourceHeight - cropHeight) / 2;
+
+    canvas.width = 720;
+    canvas.height = 960;
+
+    const context = canvas.getContext("2d");
+
+    context.save();
+    context.translate(canvas.width, 0);
+    context.scale(-1, 1);
+
+    context.drawImage(
+      video,
+      startX,
+      startY,
+      cropWidth,
+      cropHeight,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    context.restore();
+
+    photoData = canvas.toDataURL("image/jpeg", 0.70);
+    photoSent = false;
+
+    preview.src = photoData;
+    preview.hidden = false;
+    video.hidden = true;
+
+    stopCamera();
+
+    captureBtn.hidden = true;
+    retakeBtn.hidden = false;
+    sendBtn.hidden = false;
+
+    setStatus(
+      "FOTO BERHASIL DIAMBIL. PERIKSA FOTO SEBELUM MENGIRIM."
+    );
   }
 
-  // RASIO FOTO 3:4
-  const targetRatio = 3 / 4;
+  function retakePhoto() {
+    photoData = "";
+    photoSent = false;
 
-  const sourceWidth = video.videoWidth;
-  const sourceHeight = video.videoHeight;
-  const sourceRatio = sourceWidth / sourceHeight;
+    preview.hidden = true;
+    preview.removeAttribute("src");
 
-  let cropWidth = sourceWidth;
-  let cropHeight = sourceHeight;
+    retakeBtn.hidden = true;
+    sendBtn.hidden = true;
 
-  if (sourceRatio > targetRatio) {
-    cropWidth = sourceHeight * targetRatio;
-  } else {
-    cropHeight = sourceWidth / targetRatio;
+    placeholder.hidden = false;
+    openBtn.hidden = false;
+
+    openCamera();
   }
 
-  const startX = (sourceWidth - cropWidth) / 2;
-  const startY = (sourceHeight - cropHeight) / 2;
+  function sendPhoto() {
+    if (!photoData) {
+      setStatus("AMBIL FOTO TERLEBIH DAHULU.");
+      return;
+    }
 
-  // UKURAN HASIL FOTO 720 X 960 PIXEL
-  canvas.width = 720;
-  canvas.height = 960;
+    if (!sessionToken || !window.opener) {
+      setStatus("SESI KAMERA TIDAK VALID.");
+      return;
+    }
 
-  const context = canvas.getContext("2d");
+    if (photoSent) {
+      setStatus("FOTO SUDAH DIKIRIM.");
+      return;
+    }
 
-  context.save();
-  context.translate(canvas.width, 0);
-  context.scale(-1, 1);
+    sendBtn.disabled = true;
+    retakeBtn.disabled = true;
 
-  context.drawImage(
-    video,
-    startX,
-    startY,
-    cropWidth,
-    cropHeight,
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
+    setStatus("MENGIRIM FOTO KE APLIKASI UTAMA...");
 
-  context.restore();
+    try {
+      window.opener.postMessage({
+        type: "ASRAMA_RETURN_PHOTO",
+        token: sessionToken,
+        photo: photoData
+      }, "*");
 
-  // KOMPRES FOTO AGAR UKURANNYA LEBIH RINGAN
-  photoData = canvas.toDataURL("image/jpeg", 0.70);
+      photoSent = true;
 
-  preview.src = photoData;
-  preview.hidden = false;
-  video.hidden = true;
+      setStatus(
+        "FOTO BERHASIL DIKIRIM. SILAKAN KEMBALI KE APLIKASI UTAMA."
+      );
 
-  stopCamera();
+      sendBtn.textContent = "FOTO TERKIRIM";
 
-  captureBtn.hidden = true;
-  retakeBtn.hidden = false;
+    } catch (error) {
+      photoSent = false;
+      sendBtn.disabled = false;
+      retakeBtn.disabled = false;
 
-  setStatus("FOTO BERHASIL DIAMBIL. RASIO 3:4.");
-}
+      setStatus("GAGAL MENGIRIM FOTO: " + error.message);
+    }
+  }
 
   openBtn.addEventListener("click", openCamera);
   captureBtn.addEventListener("click", capturePhoto);
-
-  retakeBtn.addEventListener("click", () => {
-    photoData = "";
-    preview.hidden = true;
-    preview.removeAttribute("src");
-    placeholder.hidden = false;
-    openBtn.hidden = false;
-    retakeBtn.hidden = true;
-    openCamera();
-  });
+  retakeBtn.addEventListener("click", retakePhoto);
+  sendBtn.addEventListener("click", sendPhoto);
 
   window.addEventListener("pagehide", stopCamera);
+
+  checkSession();
 </script>
 
 </body>
